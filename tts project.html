@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScribeSpeak Pro - Advanced Text-to-Speech Synthesis Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* Modern CSS Reset and Base Styles */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: linear-gradient(135deg, #d0d0d2 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            color: #333;
+        }
+
+        /* The Main App Card */
+        .app-container {
+            background: white;
+            width: 100%;
+            max-width: 600px;
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+        }
+
+        h2 { 
+            text-align: center; 
+            color: #1a202c; 
+            margin-bottom: 2rem; 
+            font-weight: 600;
+            font-size: 1.8rem;
+        }
+
+        .control-group { margin-bottom: 1.5rem; }
+        
+        label { 
+            display: block; 
+            font-weight: 500; 
+            margin-bottom: 0.5rem; 
+            color: #4a5568; 
+            font-size: 0.95rem;
+        }
+
+        /* Inputs and Dropdowns */
+        select, input[type="range"] { 
+            width: 100%; 
+            padding: 0.8rem; 
+            border: 2px solid #e2e8f0; 
+            border-radius: 10px; 
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+            outline: none;
+            background-color: #f8fafc;
+        }
+
+        select:focus, .text-box:focus { border-color: #667eea; }
+
+        /* Unified Text Area & Highlight Display */
+        .text-box {
+            width: 100%; 
+            height: 160px; 
+            padding: 1rem; 
+            border: 2px solid #e2e8f0; 
+            border-radius: 10px; 
+            font-size: 1.05rem;
+            font-family: inherit;
+            resize: vertical;
+            line-height: 1.6;
+            background: #f8fafc;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            transition: border-color 0.3s ease;
+            outline: none;
+        }
+        
+        #textDisplay { display: none; background: #ffffff; border-color: #cbd5e1; } 
+        mark { 
+            background-color: #fef08a; 
+            padding: 2px 4px; 
+            border-radius: 4px; 
+            color: #1e293b; 
+            font-weight: 500;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* Sliders */
+        .sliders { display: flex; gap: 1.5rem; }
+        .slider-container { flex: 1; }
+        .value-label { font-weight: 600; color: #667eea; float: right; }
+
+        /* Modern Buttons */
+        .button-group { 
+            display: flex; 
+            gap: 15px; 
+            margin-top: 2rem; 
+        }
+        
+        button { 
+            flex: 1; 
+            padding: 0.9rem; 
+            color: white; 
+            border: none; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            font-size: 1.1rem; 
+            font-weight: 600; 
+            transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:active { transform: scale(0.98); }
+        button:hover { opacity: 0.9; box-shadow: 0 5px 15px rgba(0,0,0,0.15); }
+        
+        #speakBtn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }    
+        #stopBtn { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }     
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <h2>ScribeSpeak Pro</h2>
+        
+        <div class="control-group">
+            <label for="voiceSelect">Select Language/Voice</label>
+            <select id="voiceSelect">
+                <option value="">Loading voices...</option>
+            </select>
+        </div>
+
+        <div class="control-group sliders">
+            <div class="slider-container">
+                <label for="rate">Speed <span id="rateValue" class="value-label">1.0x</span></label>
+                <input type="range" id="rate" min="0.5" max="2" value="1" step="0.1">
+            </div>
+            <div class="slider-container">
+                <label for="pitch">Pitch <span id="pitchValue" class="value-label">1.0</span></label>
+                <input type="range" id="pitch" min="0" max="2" value="1" step="0.1">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Text to Speak</label>
+            <textarea id="textInput" class="text-box" placeholder="Type something... &#10;e.g., नमस्ते (Hindi) &#10;e.g., வணக்கம் (Tamil) &#10;e.g., ನಮಸ್ಕಾರ (Kannada)"></textarea>
+            <div id="textDisplay" class="text-box"></div>
+        </div>
+
+        <div class="button-group">
+            <button id="speakBtn">▶ Speak</button>
+            <button id="stopBtn">⏹ Stop</button>
+        </div>
+    </div>
+
+    <script>
+        const synth = window.speechSynthesis;
+        const voiceSelect = document.querySelector('#voiceSelect');
+        const textInput = document.querySelector('#textInput');
+        const textDisplay = document.querySelector('#textDisplay');
+        const rateInput = document.querySelector('#rate');
+        const pitchInput = document.querySelector('#pitch');
+        
+        const speakBtn = document.querySelector('#speakBtn');
+        const stopBtn = document.querySelector('#stopBtn');
+
+        let voices = [];
+        let currentUtterance = null; 
+
+        function populateVoiceList() {
+            voices = synth.getVoices();
+            voiceSelect.innerHTML = '';
+
+            // Sort voices: Indian languages first, then alphabetical
+            voices.sort((a, b) => {
+                const aIsIndian = a.lang.includes('IN');
+                const bIsIndian = b.lang.includes('IN');
+                if (aIsIndian && !bIsIndian) return -1;
+                if (!aIsIndian && bIsIndian) return 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            voices.forEach((voice, i) => {
+                const option = document.createElement('option');
+                option.textContent = `${voice.name} (${voice.lang})`;
+                if (voice.lang.includes('IN')) option.textContent = '🇮🇳 ' + option.textContent;
+                option.value = i;
+                voiceSelect.appendChild(option);
+            });
+        }
+
+        populateVoiceList();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = populateVoiceList;
+        }
+
+        // Update Slider UI
+        rateInput.addEventListener('input', (e) => document.querySelector('#rateValue').textContent = e.target.value + 'x');
+        pitchInput.addEventListener('input', (e) => document.querySelector('#pitchValue').textContent = e.target.value);
+
+        function resetUI() {
+            textInput.style.display = 'block';
+            textDisplay.style.display = 'none';
+            textDisplay.innerHTML = '';
+            currentUtterance = null; 
+        }
+
+        speakBtn.addEventListener('click', () => {
+            if (synth.speaking) {
+                // If already speaking, cancel the current one and start fresh
+                synth.cancel();
+            }
+            
+            const text = textInput.value.trim();
+            if (text !== '') {
+                currentUtterance = new SpeechSynthesisUtterance(text);
+                const selectedVoice = voices[voiceSelect.value];
+                if(selectedVoice) currentUtterance.voice = selectedVoice;
+                
+                currentUtterance.pitch = pitchInput.value;
+                currentUtterance.rate = rateInput.value;
+                
+                // Hide input, show highlighting box
+                textInput.style.display = 'none';
+                textDisplay.style.display = 'block';
+                textDisplay.textContent = text; 
+
+                // Highlighting Logic
+                currentUtterance.onboundary = (event) => {
+                    if (event.name === 'word') {
+                        const charIndex = event.charIndex;
+                        const match = text.substring(charIndex).match(/[\s,.\-!?]/);
+                        const wordEnd = match ? charIndex + match.index : text.length;
+                        
+                        const before = text.substring(0, charIndex);
+                        const currentWord = text.substring(charIndex, wordEnd);
+                        const after = text.substring(wordEnd);
+                        
+                        textDisplay.innerHTML = before + '<mark>' + currentWord + '</mark>' + after;
+                        
+                        // Auto-scroll the display box to keep the highlighted word in view
+                        const markElement = textDisplay.querySelector('mark');
+                        if (markElement) {
+                            markElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
+                };
+
+                currentUtterance.onend = resetUI;
+                
+                currentUtterance.onerror = (e) => {
+                    console.error("SpeechSynthesis Error:", e);
+                    resetUI();
+                };
+
+                synth.speak(currentUtterance);
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            synth.cancel();
+            resetUI(); 
+        });
+    </script>
+</body>
+</html>
